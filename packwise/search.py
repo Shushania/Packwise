@@ -1,0 +1,87 @@
+"""Conservative name and amount matching for Russian shopping lists."""
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+
+UNITS = {
+    "ml": ("мл", "ml"), "l": ("л", "литр", "литра", "литров", "l"),
+    "g": ("г", "гр", "грамм", "граммов", "g"), "kg": ("кг", "килограмм", "килограмма", "kg"),
+    "pc": ("шт", "штук", "штуки", "штука", "pcs", "pc"),
+    "pack": ("уп", "упаковки", "пачки", "упаковок", "пачек", "упаковка", "пачка", "packs"),
+}
+TYPES = {word: kind for kind, words in UNITS.items() for word in words}
+AMOUNT = re.compile(r"(?<!\w)(\d+(?:[.,]\d+)?)\s*(" + "|".join(TYPES) + r")\b")
+IGNORE = set("где найти мне купить выгоднее стоит цена дешевле сколько сейчас заказать для "
+             "нужно нужен нужна нужны в по и пожалуйста покажи сравни цены на взять "
+             "каком магазине почем че where how much buy cheapest is cheaper".split())
+
+
+@dataclass(frozen=True)
+class Need:
+    key: str
+    quantity: int
+    packs: bool
+
+
+def words(text):
+    text = re.sub(r"(?<=\d),(?=\d)", ".", text.casefold().replace("ё", "е"))
+    text = re.sub(r"(?<=\d)\s+%", "%", text)
+    return set(re.findall(r"\d+(?:\.\d+)?%|[\w]+(?:\.\d+)?", text)) - IGNORE
+
+
+def parse_line(line, products):
+    line = line.casefold()
+    quantities = AMOUNT.findall(line)
+    count = re.search(r"(?:^|\s)[xх×*]\s*([0-9]+)\s*$", line)
+    if len(quantities) + bool(count) > 1 or re.search(r"[-−]\s*\d", line):
+        raise ValueError("Укажите одно положительное количество на строку.")
+    amount, kind = 1, "pack"
+    if quantities:
+        value, spelling = quantities[0]
+        kind = TYPES[spelling]
+        value = Decimal(value.replace(",", "."))
+        if kind in ("l", "kg"):
+            value *= 1000
+            kind = "ml" if kind == "l" else "g"
+        if value != int(value):
+            raise ValueError("Нужны целые граммы, миллилитры или штуки.")
+        amount = int(value)
+        line = AMOUNT.sub(" ", line)
+    elif count:
+        amount = int(count[1])
+        line = line[:count.start()]
+    if not 1 <= amount <= 1_000_000:
+        raise ValueError("Проверьте количество.")
+    tokens = words(line)
+    choices = [key for key, item in products.items()
+               if tokens and tokens <= words(" ".join((item.name, *item.aliases)))]
+    if not choices:
+        raise ValueError("Нет совпадения в каталоге.")
+    if len(choices) > 1:
+        names = " / ".join(products[k].name for k in choices[:3])
+        raise ValueError(f"Уточните вариант — {names}.")
+    key = choices[0]
+    if kind not in ("pack", products[key].unit):
+        raise ValueError("Единица не подходит к товару.")
+    return Need(key, amount, kind == "pack")
+
+
+def shopping_list(text, products):
+    lines = [s.strip() for s in re.split(r"[\n;]+|(?<!\d),|,(?!\d)", text) if s.strip()]
+    if not 1 <= len(lines) <= 10 or len(text) > 1200:
+        raise ValueError("Пришлите от 1 до 10 строк, до 1200 символов.")
+    needs, problems = {}, []
+    for i, line in enumerate(lines, 1):
+        try:
+            need = parse_line(line, products)
+            previous = needs.get(need.key)
+            if previous:
+                if previous.packs != need.packs:
+                    raise ValueError("Объедините повторы в одной единице.")
+                need = Need(need.key, need.quantity + previous.quantity, need.packs)
+            needs[need.key] = need
+        except ValueError as exc:
+            problems.append(f"Строка {i} ({line[:40]}) — {exc}")
+    if problems:
+        raise ValueError("\n".join(problems) + "\nВесь список пока не посчитан.")
+    return list(needs.values())
