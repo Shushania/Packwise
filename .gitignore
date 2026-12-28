@@ -8,6 +8,7 @@
 !/docs/
 !/docs/*.ru.md
 !/docs/example.svg
+!/docs/packwise.png
 !/packwise/
 !/packwise/*.py
 !/tests/

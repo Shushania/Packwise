@@ -1,3 +1,5 @@
+<img src="docs/packwise.png" alt="Packwise owl with shopping bag handles" width="104" height="104" align="right">
+
 # Packwise
 
 **Which shop is cheaper after delivery?** Send a product name or a grocery list to a standalone Telegram bot. Packwise compares two stores, rounds up to whole packs and checks whether a second delivery pays off. It can also answer an explicit `/price` request from [Elay Home](https://github.com/Shushania/elay-home).
@@ -34,7 +36,7 @@ Three 930 ml bottles cover two litres. In the demo, milk and eggs from Клев�
 
 ## Run a separate Telegram bot
 
-1. Send `/newbot` to [BotFather](https://t.me/BotFather). Choose a display name and an unused username ending in `bot`. Use a dedicated bot with no webhook or competing polling process. Never reuse Elay's token.
+1. Send `/newbot` to [BotFather](https://t.me/BotFather). Choose a display name and an unused username ending in `bot`. Use a dedicated bot with no webhook or competing polling process. Never reuse Elay's token. The [square owl avatar](docs/packwise.png) is available for your bot profile.
 2. On the host, add a line named `PACKWISE_BOT_TOKEN` followed by an equals sign and the value to `~/secrets.env` in a private editor. Restrict that file to its owner. Keep it outside all checkouts.
 3. Keep the owner registration and prices outside both repositories. For a personal bot on your own computer, run the following in a terminal.
 
