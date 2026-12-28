@@ -10,6 +10,8 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--demo", action="store_true", help="Fictional data only")
     source.add_argument("--catalog", help="Local authorized JSON export")
+    parser.add_argument("--owner-file", help="Pair one Telegram owner using a local setup page")
+    parser.add_argument("--pair-port", type=int, default=18764)
     parser.add_argument("command", choices=["ask", "bot", "check"])
     parser.add_argument("query", nargs="?")
     args = parser.parse_args()
@@ -23,7 +25,7 @@ def main():
     if args.command == "check":
         print(f"OK · {len(catalog.stores)} stores · {len(catalog.products)} products")
     else:
-        run(args.catalog)
+        run(args.catalog, args.owner_file, args.pair_port)
 
 
 if __name__ == "__main__":

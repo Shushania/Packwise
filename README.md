@@ -4,7 +4,7 @@
 
 ![A milk and curd order costs 772 RUB from one store and 807 RUB when split](docs/example.svg)
 
-**Prototype for Moscow.** The included stores and prices are fictional. There is no hosted public bot or live retail connection in this release. Operators can supply a time-limited, authorized export. A shopper only needs Telegram once the operator sets it up. Replies are in Russian. The sample catalogue also understands English aliases.
+**Prototype for Moscow.** The included stores and prices are fictional. Operators can supply a time-limited [delivery catalogue](CONTRIBUTING.md#catalogue) or [dated city prices](CONTRIBUTING.md#city-prices) with source links. Packwise reads a local file on every request. It has no hosted public bot or live retail connection. Shoppers only need Telegram. Replies are in Russian. The sample catalogue also understands English aliases.
 
 [Техническое задание](docs/spec.ru.md) · [Магазины и аналоги](docs/research.ru.md) · [Эксперименты](docs/journal.ru.md) · [Экономика](docs/operations.ru.md) · [Developer guide](CONTRIBUTING.md)
 
@@ -34,12 +34,34 @@ Three 930 ml bottles cover two litres. In the demo, milk and eggs from Клев�
 
 ## Run a separate Telegram bot
 
-1. Use [BotFather](https://t.me/BotFather) to create a dedicated bot. It must have no webhook or competing polling process. Never reuse Elay's token.
+1. Send `/newbot` to [BotFather](https://t.me/BotFather). Choose a display name and an unused username ending in `bot`. Use a dedicated bot with no webhook or competing polling process. Never reuse Elay's token.
 2. On the host, add a line named `PACKWISE_BOT_TOKEN` followed by an equals sign and the value to `~/secrets.env` in a private editor. Restrict that file to its owner. Keep it outside all checkouts.
-3. For an explicitly labelled demonstration run `python3 -m packwise --demo bot`. For an operator export run `python3 -m packwise --catalog /absolute/path/prices.json check`, then replace `check` with `bot`. See the [input format](CONTRIBUTING.md#catalogue).
-4. Open the bot in a private chat, send `/start`, then send an item or paste the list above. Use `/items` for names and `/help` for syntax. Stop the process with Ctrl+C.
+3. Keep the owner registration and prices outside both repositories. For a personal bot on your own computer, run the following in a terminal.
 
-No orders, account linking or address collection. The bot accepts direct messages from anyone who can find it. Review [security boundaries](SECURITY.md) before sharing.
+```sh
+mkdir -p -m 700 "$HOME/.packwise"
+python3 -m packwise --catalog "$HOME/.packwise/prices.json" check
+python3 -m packwise --catalog "$HOME/.packwise/prices.json" --owner-file "$HOME/.packwise/owner" bot
+```
+
+4. On that computer, open [the local pairing page](http://127.0.0.1:18764/), select **Открыть в Telegram**, then **Start** in your private chat. The link expires after five minutes. Reload the page for a new link. Once paired, the page closes and only that Telegram account gets replies. Keep using the same `--owner-file` when restarting. Stop with Ctrl+C.
+5. Send an item or paste a list. Use `/items` for names and `/help` for syntax. To practice without a price file, skip the check and replace `--catalog "$HOME/.packwise/prices.json"` with `--demo` in the launch command.
+
+**Omitting `--owner-file` allows anyone to use the bot in a direct chat.** Groups are ignored in both modes. Review [security boundaries](SECURITY.md) before sharing.
+
+## City prices without an address
+
+A city file can cover multiple chains. Each result includes observation dates, source attribution and unit prices. For a basket, Packwise finds the cheapest combination of at most two chains and shows when an extra delivery would erase the savings. Stock, discounts, minimum orders and delivery availability remain unconfirmed.
+
+To include delivery, add one line per store with your total delivery and service charges in roubles. This example uses illustrative fees.
+
+```text
+Молоко 2 л, два десятка яиц, сметана
+Доставка Лента 150
+Доставка Магнит 100
+```
+
+Only the named stores compete in that message. Each used store incurs its fee once. Without these lines the result covers goods alone. Quotes older than seven days are excluded. The operator must refresh the file.
 
 ## Connect Elay Home
 
@@ -54,9 +76,9 @@ Type `/price Яйца 20 шт., Творог 1 кг`. Only the text after the co
 
 ## Scope
 
-- One delivery zone, two stores, standard prices in integer kopecks, one offer per product per store. The operator supplies comparable products, stock and costs. No scraping, LLM calls, card prices, personal coupons or automatic checkout.
+- The delivery catalogue covers one zone and two stores. The operator supplies comparable products, stock and costs. Both modes use integer kopecks and one offer per product per store. No scraping, LLM calls, personal coupons or automatic checkout.
 - Up to ten lines. Use g, kg, ml, l or pcs for required amounts, or x2 for two packs. Without an amount we compare one pack in each store. Different pack sizes can change the total. Check the unit price too.
-- Each line goes to a single store. We enumerate feasible assignments, apply each store's minimum and shipping threshold, and prefer fewer deliveries on a tie. We never add filler items. Unknown tariffs exclude affected totals. Missing items and ambiguous names are reported.
+- Each line goes to a single store. The delivery mode enumerates feasible assignments and applies each store's minimum and shipping threshold. Unknown tariffs exclude affected delivery totals. Both modes prefer fewer orders on a tie and report missing items and ambiguous names. We never add filler items.
 - [Roadmap](docs/spec.ru.md) covers verified feeds, a Mini App, screenshots, price history and opt-in alerts. Those features are outside this prototype.
 
 ## Code we reuse

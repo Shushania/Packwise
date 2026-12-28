@@ -79,6 +79,17 @@ def parse_store(row, products, demo):
     return Store(label(row["name"], 32), *(number(v) if v is not None else None for v in terms), offers)
 
 
+def parse_products(data):
+    products = {}
+    for key, fields in data["products"].items():
+        check(isinstance(fields, list) and len(fields) >= 2)
+        name, unit, *aliases = fields
+        check(unit in ("pc", "g", "ml"))
+        products[label(key)] = Product(label(name), unit, tuple(map(label, aliases)))
+    check(products)
+    return products
+
+
 def parse(data, *, demo=False, now=None):
     check(data["demo"] is demo)
     observed = expires = None
@@ -86,12 +97,7 @@ def parse(data, *, demo=False, now=None):
         observed, expires = (datetime.fromisoformat(data[k]) for k in ("observed", "expires"))
         check(observed.tzinfo and expires.tzinfo and
               observed <= (now or datetime.now(timezone.utc)) < expires <= observed + timedelta(hours=1))
-    products = {}
-    for key, fields in data["products"].items():
-        check(isinstance(fields, list) and len(fields) >= 2)
-        name, unit, *aliases = fields
-        check(unit in ("pc", "g", "ml"))
-        products[label(key)] = Product(label(name), unit, tuple(map(label, aliases)))
+    products = parse_products(data)
     check(products and isinstance(data["stores"], list) and len(data["stores"]) == 2)
     a, b = [parse_store(row, products, demo) for row in data["stores"]]
     check(a.name != b.name)
@@ -105,6 +111,10 @@ def load(path=None):
         with file.open("rb") as stream:
             raw = stream.read(2_000_001)
         check(len(raw) <= 2_000_000)
-        return parse(json.loads(raw), demo=demo)
+        data = json.loads(raw)
+        if not demo and data.get("mode") == "observations":
+            from .observations import parse_observations
+            return parse_observations(data)
+        return parse(data, demo=demo)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
         raise ValueError("Каталог недоступен или устарел. Цены не сравниваю.") from None

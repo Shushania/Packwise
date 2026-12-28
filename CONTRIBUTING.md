@@ -19,6 +19,20 @@ Run `python3 -B -m unittest -v` and `python3 -B -m packwise --demo ask` from the
 
 An example export generator for tests lives in [fixture()](tests/test_packwise.py). Do not publish artificial prices through a real bot. Check rights, product identity, location, stock, price conditions, link targets and time at ingestion. The parser validates shape and freshness. It cannot authenticate commercial rights or determine whether the operator supplied matching products. Keep conditional offers separate until the eligibility model is ready.
 
+## City prices
+
+Use the same `--catalog` option for an approved city snapshot. The root must include `"mode": "observations"`, `"city": "Москва"`, `"demo": false`, a short `source` attribution, the same `products` map as above, and a `quotes` array. The following **synthetic** row illustrates a single observation.
+
+```json
+{"product":"milk","store":"Example","price":10000,"size":930,"date":"2026-03-01","url":"https://shop.example/milk"}
+```
+
+- Use the source's Moscow calendar date, HTTPS evidence link, store, pack size in base units, and price in integer kopecks per pack. Never substitute the file creation date. For loose produce, `"weighed": true` permits proportional pricing in grams. Use `variant` for the brand or distinguishing pack details when comparing a generic product.
+- Up to 24 chains and one current observation per store and product. Reject future dates. Drop each quote individually when its age exceeds seven calendar days. With no remaining prices the bot asks for a refresh. Preserve older source evidence separately if permitted.
+- The estimate covers one chain or a pair. With fixed user-supplied charges, choose the cheapest store per line within each pair, add each used store's charge once, then compare with single stores. With no charges supplied, report goods alone. This mode does not infer inventory, minimums or a checkout price. Use the delivery catalogue for verified stock and variable tariffs.
+
+See [the offline fixtures](tests/test_city.py) and [input examples](README.md#city-prices-without-an-address). Refresh the operator file atomically. Keep private datasets out of the repository.
+
 ## Adapter boundary
 
 Implement each approved retail feed in a separate importer. Convert to the store contract consumed by `catalog.parse_store`, normalize the product ID and unit, and join both stores only for the same zone and delivery mode. Fail closed on ambiguous size or eligibility. Test unknown fees, expired stock, price changes, unavailable products and region mismatches with synthetic fixtures. A catalogue import has no access to Telegram messages.

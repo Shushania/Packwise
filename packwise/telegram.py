@@ -48,9 +48,10 @@ def transport(token):
 
 
 class Bot:
-    def __init__(self, api, path):
+    def __init__(self, api, path, owner=None):
         self.api = api
         self.path = path
+        self.owner = owner
         self.recent = OrderedDict()
         self.offset = 0
 
@@ -62,20 +63,30 @@ class Bot:
                 not chat.get("id") or chat["id"] != sender.get("id")):
             return
         uid = chat["id"]
+        query = msg.get("text")
+        paired = False
+        if self.owner:
+            allowed, paired = self.owner.authorize(uid, query)
+            if not allowed:
+                return
+            if paired or (query and query.startswith("/start ")):
+                query = "/start"
         now = time.monotonic()
         while self.recent and next(iter(self.recent.values())) <= now - 1:
             self.recent.popitem(last=False)
         if uid in self.recent:
             return
-        query = msg.get("text")
         text = answer(query, self.path) if query else "Пока принимаю текст. /help"
+        if paired:
+            text = "✓ Аккаунт привязан. Бот отвечает только вам.\n\n" + text
         try:
             self.api("sendMessage", chat_id=uid, text=text,
                      link_preview_options={"is_disabled": True})
         except ApiFailure as exc:
             if exc.status not in (400, 403):
                 raise
-        self.recent[uid] = now
+        if not paired:
+            self.recent[uid] = now
         if len(self.recent) > 1024:
             self.recent.popitem(last=False)
 
@@ -87,8 +98,15 @@ class Bot:
                 self.offset = update["update_id"] + 1
 
 
-def run(path):
-    bot = Bot(transport(read_token()), path)
+def run(path, owner_file=None, port=18764):
+    api = transport(read_token())
+    owner = None
+    if owner_file:
+        from .pairing import Owner
+
+        owner = Owner(owner_file, api("getMe")["username"])
+        owner.listen(port)
+    bot = Bot(api, path, owner)
     while True:
         try:
             bot.poll()

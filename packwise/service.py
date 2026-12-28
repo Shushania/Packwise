@@ -3,6 +3,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from fractions import Fraction
 
 from .catalog import load
+from .observations import Observations, city_answer
 from .optimizer import optimize, select
 from .search import shopping_list
 
@@ -70,6 +71,8 @@ def compare(need, catalog):
 
 
 def render(catalog, text):
+    if isinstance(catalog, Observations):
+        return city_answer(catalog, text, money)
     if catalog.observed is None:
         header = "ДЕМО · вымышленные цены и магазины"
     else:
