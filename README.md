@@ -44,10 +44,20 @@ python3 -m packwise --catalog "$HOME/.packwise/prices.json" check
 python3 -m packwise --catalog "$HOME/.packwise/prices.json" --owner-file "$HOME/.packwise/owner" bot
 ```
 
-4. On that computer, open [the local pairing page](http://127.0.0.1:18764/), select **Открыть в Telegram**, then **Start** in your private chat. The link expires after five minutes. Reload the page for a new link. Once paired, the page closes and only that Telegram account gets replies. Keep using the same `--owner-file` when restarting. Stop with Ctrl+C.
+4. On that computer, open [the local pairing page](http://127.0.0.1:18764/), select **Открыть в Telegram**, then **Start** in your private chat. The link expires after five minutes. Reload the page for a new link. Once paired, the page closes and only the owner gets replies until they invite a guest. Keep using the same `--owner-file` when restarting. Stop with Ctrl+C.
 5. Send an item or paste a list. Use `/items` for names and `/help` for syntax. To practice without a price file, skip the check and replace `--catalog "$HOME/.packwise/prices.json"` with `--demo` in the launch command.
 
 **Omitting `--owner-file` allows anyone to use the bot in a direct chat.** Groups are ignored in both modes. Review [security boundaries](SECURITY.md) before sharing.
+
+## Invite a friend
+
+Only the paired owner can share access. First check whether your data source permits showing prices to guests.
+
+1. In your private chat, send `/invite` or `/invite Аня`. The optional label is visible only in your guest list. Forward the bot's reply privately to one person. **The first new account to use the link gets access.**
+2. The recipient opens the link and presses **Start**. They can search the same catalogue and plan their own orders in a separate chat. They cannot read your messages, manage access or use Elay through this invitation.
+3. Use `/friends` to see pending and active invitations. Send `/revoke 1` for invitation 1 or tap its corresponding command to cancel a link or remove access immediately. A guest can send `/leave` to remove their own record.
+
+An unused link expires after 24 hours or when the process restarts. Accepted invitations survive restarts. The pilot supports up to 20 guests and unused links combined. The bot never sends invitations to contacts on its own.
 
 ## City prices without an address
 

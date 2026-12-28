@@ -1,4 +1,4 @@
-"""Dedicated bot, direct chats only. No chat data is written to disk."""
+"""Dedicated bot, direct chats only. No price queries are written to disk."""
 import http.client
 import json
 import re
@@ -6,6 +6,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 
+from .guests import GUEST_HELP, OWNER_HELP, Guests
 from .service import answer
 
 
@@ -52,8 +53,36 @@ class Bot:
         self.api = api
         self.path = path
         self.owner = owner
+        self.guests = Guests(owner) if owner else None
+        self.retry = None
         self.recent = OrderedDict()
         self.offset = 0
+
+    def reply(self, uid, query):
+        paired = False
+        help_text = ""
+        if self.owner:
+            if not self.owner.uid:
+                allowed, paired = self.owner.authorize(uid, query)
+                if not allowed:
+                    return None
+            try:
+                allowed, direct = self.guests.route(uid, query)
+            except OSError:
+                return ("Не удалось сохранить изменение доступа. Попробуйте ещё раз."
+                        if uid == self.owner.uid or self.guests.find(uid) else None)
+            if not allowed or direct:
+                return direct
+            if query:
+                query = query.strip()
+                if query.startswith("/start "):
+                    query = "/start"
+                if query in ("/help", "/start"):
+                    help_text = OWNER_HELP if uid == self.owner.uid else GUEST_HELP
+        text = answer(query, self.path) if query else "Пока принимаю текст. /help"
+        if paired:
+            text = "✓ Аккаунт привязан. Бот отвечает только вам.\n\n" + text
+        return text + help_text
 
     def process(self, update):
         msg = update.get("message", {})
@@ -63,29 +92,29 @@ class Bot:
                 not chat.get("id") or chat["id"] != sender.get("id")):
             return
         uid = chat["id"]
-        query = msg.get("text")
-        paired = False
-        if self.owner:
-            allowed, paired = self.owner.authorize(uid, query)
-            if not allowed:
-                return
-            if paired or (query and query.startswith("/start ")):
-                query = "/start"
         now = time.monotonic()
         while self.recent and next(iter(self.recent.values())) <= now - 1:
             self.recent.popitem(last=False)
         if uid in self.recent:
             return
-        text = answer(query, self.path) if query else "Пока принимаю текст. /help"
-        if paired:
-            text = "✓ Аккаунт привязан. Бот отвечает только вам.\n\n" + text
+        key = (update.get("update_id"), uid)
+        if self.retry and self.retry[0] == key:
+            text = self.retry[1]
+        else:
+            text = self.reply(uid, msg.get("text"))
+        if not text:
+            return
         try:
             self.api("sendMessage", chat_id=uid, text=text,
                      link_preview_options={"is_disabled": True})
         except ApiFailure as exc:
             if exc.status not in (400, 403):
+                # Retry the same response without creating another invitation or grant.
+                if key[0] is not None:
+                    self.retry = (key, text)
                 raise
-        if not paired:
+        self.retry = None
+        if not self.owner:
             self.recent[uid] = now
         if len(self.recent) > 1024:
             self.recent.popitem(last=False)
@@ -105,8 +134,9 @@ def run(path, owner_file=None, port=18764):
         from .pairing import Owner
 
         owner = Owner(owner_file, api("getMe")["username"])
-        owner.listen(port)
     bot = Bot(api, path, owner)
+    if owner:
+        owner.listen(port)
     while True:
         try:
             bot.poll()
