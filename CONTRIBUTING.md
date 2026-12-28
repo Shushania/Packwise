@@ -30,3 +30,27 @@ printf '%s\n' '{"version":1,"query":"eggs 20 pcs"}' | python3 -I -B -S bridge.py
 ```
 
 The response has integer `version` 1 and plain `text`. Send at most 1,200 characters of shopping text. No member IDs, bot tokens, database references or chat history belong in this interface.
+
+## Two CSV exports
+
+This optional operator tool reuses [price-parser](https://github.com/scrapinghub/price-parser) for labelled RUB prices. Install it in a dedicated virtual environment. The two pure Python wheels are pinned by version and hash. Bot hosts reading the final JSON do not need them.
+
+1. Prepare a JSON manifest with the fields in [Catalogue](#catalogue), omitting the two `offers` keys. The operator must verify both upstream timestamps, a common delivery zone, comparable SKU mapping and terms. Never refresh an expired price by updating the manifest alone.
+2. Normalize each authorized feed to one UTF-8 semicolon-delimited file. Use the same product IDs as the manifest. For example, a **synthetic** row looks like this.
+
+```csv
+product;size;price;stock;url
+eggs;10;99,90 ₽;6;https://shop.example/eggs
+```
+
+3. Pass the files in the exact order of the stores in the manifest. Review the destination, which will be replaced on success.
+
+```sh
+python3 -m venv .venv-import
+.venv-import/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements-import.txt
+.venv-import/bin/python -B -m unittest -v tests.test_import
+.venv-import/bin/python -m packwise.import_csv /opt/prices/terms.json /opt/prices/a.csv /opt/prices/b.csv /opt/prices/latest.json
+python3 -m packwise --catalog /opt/prices/latest.json check
+```
+
+The importer requires a single unconditional price with a RUB label. It rejects missing currency, extra text, two prices, malformed quantities, duplicate IDs and stale metadata. Failure leaves the previous file alone. The bot still checks its expiry on every request.

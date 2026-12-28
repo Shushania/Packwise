@@ -3,6 +3,8 @@
 !/README.md
 !/CONTRIBUTING.md
 !/SECURITY.md
+!/THIRD_PARTY.md
+!/requirements-import.txt
 !/docs/
 !/docs/*.ru.md
 !/docs/example.svg

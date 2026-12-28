@@ -3,14 +3,23 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal
 
+from .ru_numbers import CARDINALS
+
 UNITS = {
     "ml": ("мл", "ml"), "l": ("л", "литр", "литра", "литров", "l"),
-    "g": ("г", "гр", "грамм", "граммов", "g"), "kg": ("кг", "килограмм", "килограмма", "kg"),
+    "g": ("г", "гр", "грамм", "грамма", "граммов", "g"),
+    "kg": ("кг", "килограмм", "килограмма", "килограммов", "kg"),
     "pc": ("шт", "штук", "штуки", "штука", "pcs", "pc"),
     "pack": ("уп", "упаковки", "пачки", "упаковок", "пачек", "упаковка", "пачка", "packs"),
+    "ten": ("десяток", "десятка", "десятков"),
 }
 TYPES = {word: kind for kind, words in UNITS.items() for word in words}
 AMOUNT = re.compile(r"(?<!\w)(\d+(?:[.,]\d+)?)\s*(" + "|".join(TYPES) + r")\b")
+COUNTABLE = r"яиц|яйца|яйцо|подгузников|капсул|таблеток"
+WRITTEN = re.compile(
+    r"\b(?:(?:" + "|".join(CARDINALS) + r")\s+){1,3}(?=(?:" +
+    "|".join(TYPES) + "|" + COUNTABLE + r")\b)"
+)
 IGNORE = set("где найти мне купить выгоднее стоит цена дешевле сколько сейчас заказать для "
              "нужно нужен нужна нужны в по и пожалуйста покажи сравни цены на взять "
              "каком магазине почем че where how much buy cheapest is cheaper".split())
@@ -29,8 +38,21 @@ def words(text):
     return set(re.findall(r"\d+(?:\.\d+)?%|[\w]+(?:\.\d+)?", text)) - IGNORE
 
 
+def written_quantity(match):
+    """Only expand cardinals immediately before a supported quantity or countable."""
+    parts = [CARDINALS[word] for word in match[0].split()]
+    # A hundred may be followed by tens or teens, tens by a single digit.
+    for left, right in zip(parts, parts[1:]):
+        if not (left >= 100 and 0 < right < 100 or 20 <= left < 100 and 0 < right < 10):
+            raise ValueError("Уточните число или запишите его цифрами.")
+    return f"{sum(parts)} "
+
+
 def parse_line(line, products):
-    line = line.casefold()
+    line = WRITTEN.sub(written_quantity, line.casefold().replace("ё", "е"))
+    line = re.sub(r"(?<!\w)(\d+)\s+(?=(?:" + COUNTABLE + r")\b)", r"\1 шт ", line)
+    if not AMOUNT.search(line):
+        line = re.sub(r"\b(десяток|килограмм|литр|пачка|упаковка)\b", r"1 \1", line)
     quantities = AMOUNT.findall(line)
     count = re.search(r"(?:^|\s)[xх×*]\s*([0-9]+)\s*$", line)
     if len(quantities) + bool(count) > 1 or re.search(r"[-−]\s*\d", line):
@@ -43,6 +65,9 @@ def parse_line(line, products):
         if kind in ("l", "kg"):
             value *= 1000
             kind = "ml" if kind == "l" else "g"
+        elif kind == "ten":
+            value *= 10
+            kind = "pc"
         if value != int(value):
             raise ValueError("Нужны целые граммы, миллилитры или штуки.")
         amount = int(value)

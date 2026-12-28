@@ -17,6 +17,7 @@ python3 -m packwise --demo ask
 python3 -m packwise --demo ask 'Где дешевле молоко Простоквашино 2,5% 930 мл?'
 python3 -m packwise --demo ask 'Молоко 2,5% 2 л, Творог 1 кг'
 python3 -m packwise --demo ask 'eggs 20 pcs, chicken 2 kg'
+python3 -m packwise --demo ask 'Два десятка яиц, килограмм творога'
 python3 -m packwise --demo ask /items
 ```
 
@@ -57,3 +58,7 @@ Type `/price Яйца 20 шт., Творог 1 кг`. Only the text after the co
 - Up to ten lines. Use g, kg, ml, l or pcs for required amounts, or x2 for two packs. Without an amount we compare one pack in each store. Different pack sizes can change the total. Check the unit price too.
 - Each line goes to a single store. We enumerate feasible assignments, apply each store's minimum and shipping threshold, and prefer fewer deliveries on a tie. We never add filler items. Unknown tariffs exclude affected totals. Missing items and ambiguous names are reported.
 - [Roadmap](docs/spec.ru.md) covers verified feeds, a Mini App, screenshots, price history and opt-in alerts. Those features are outside this prototype.
+
+## Code we reuse
+
+The [Russian number tables](THIRD_PARTY.md) from [number-parser](https://github.com/scrapinghub/number-parser) let both bots understand quantities written in words. The optional [two-file importer](CONTRIBUTING.md#two-csv-exports) uses [price-parser](https://github.com/scrapinghub/price-parser) to read rouble amounts. The demo and bot can run without installing those packages.

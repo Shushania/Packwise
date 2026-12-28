@@ -49,6 +49,28 @@ class Comparison(unittest.TestCase):
         self.assertIn("2 × 10 шт.", answer("eggs x2"))
         self.assertIn("Объедините", answer("яйца x2\nяйца 10 шт"))
 
+    def test_spelled_quantities_match_digits(self):
+        for phrase, digits in [
+            ("два литра молока 2,5%", "Молоко 2,5% 2 л"),
+            ("двадцать яиц", "Яйца 20 шт"),
+            ("два десятка яиц", "Яйца 20 шт"),
+            ("десяток яиц", "Яйца 10 шт"),
+            ("двадцать три яйца", "Яйца 23 шт"),
+            ("двести пятьдесят граммов творога", "Творог 250 г"),
+            ("две пачки творога", "Творог x2"),
+            ("килограмм творога", "Творог 1 кг"),
+            ("литр молока 3,2%", "Молоко 3,2% 1 л"),
+            ("шестьдесят две штуки подгузников", "Подгузники 62 шт"),
+            ("20 яиц", "Яйца 20 шт"),
+        ]:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(self.needs(phrase), self.needs(digits))
+
+    def test_invalid_number_words_do_not_silently_change_the_order(self):
+        for phrase in ("два три литра молока", "ноль яиц", "минус три яйца", "пятьдесят рис"):
+            with self.subTest(phrase=phrase), self.assertRaises(ValueError):
+                self.needs(phrase)
+
     def test_no_silent_substitution(self):
         self.assertIn("Уточните", answer("Молоко 2 л"))
         self.assertIn("Нет совпадения", answer("Молоко топлёное 2,5%"))
