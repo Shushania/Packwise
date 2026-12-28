@@ -2,7 +2,7 @@
 
 # Packwise
 
-**Which shop is cheaper after delivery?** Send a product name or a grocery list to a standalone Telegram bot. Packwise compares two stores, rounds up to whole packs and checks whether a second delivery pays off. It can also answer an explicit `/price` request from [Elay Home](https://github.com/Shushania/elay-home).
+**Which shop is cheaper after delivery?** Send a product name, grocery list or electrical fitting code to a standalone Telegram bot. Packwise compares offers, rounds up to whole packs and checks whether a second delivery pays off. It can also answer an explicit `/price` request from [Elay Home](https://github.com/Shushania/elay-home).
 
 ![A milk and curd order costs 772 RUB from one store and 807 RUB when split](docs/example.svg)
 
@@ -74,6 +74,12 @@ To include delivery, add one line per store with your total delivery and service
 ```
 
 Only the named stores compete in that message. Each used store incurs its fee once. Without these lines the result covers goods alone. Quotes older than seven days are excluded. The operator must refresh the file.
+
+## Home improvement
+
+Operators can attach an [electrical fittings section](CONTRIBUTING.md#electrical-fittings) to a Moscow city file. Type `/repair` to see the available models or try `розетки`. If multiple models match, the bot shows them separately. Tap a code in Telegram for shop links or send the exact code with a quantity. For a list, try `Двойная розетка 3 шт, выключатель 2 шт` when those products are available.
+
+The estimate uses the published minimum order and delivery tiers for addresses inside the Moscow Ring Road. Stock and final checkout terms still need confirmation. Send grocery and repair lists separately. This section requires operator data and is absent from the bundled grocery demo.
 
 ## Connect Elay Home
 

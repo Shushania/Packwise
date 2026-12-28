@@ -7,6 +7,7 @@ from itertools import combinations
 from urllib.parse import urlsplit
 
 from .catalog import Product, check, label, number, parse_products
+from .repair import Repair, browse, parse_repair, picker, repair_answer
 from .search import shopping_list
 
 MOSCOW = timezone(timedelta(hours=3))
@@ -37,6 +38,15 @@ class Observations:
     stores: tuple[str, ...]
     items: dict[str, list[Quote]]
     attribution: str
+    repair: Repair | None = None
+
+
+def checked_url(value):
+    url = label(value, 256)
+    parsed = urlsplit(url)
+    check(parsed.scheme == "https" and parsed.hostname and not parsed.username
+          and not parsed.password and not any(c.isspace() for c in url))
+    return url
 
 
 def parse_observations(data, today=None):
@@ -48,10 +58,7 @@ def parse_observations(data, today=None):
         key = row["product"]
         check(key in products)
         store = label(row["store"], 32)
-        url = label(row["url"], 256)
-        parsed = urlsplit(url)
-        check(parsed.scheme == "https" and parsed.hostname and not parsed.username
-              and not parsed.password and not any(c.isspace() for c in url))
+        url = checked_url(row["url"])
         day = date.fromisoformat(row["date"])
         check(day <= today)
         if (today - day).days > MAX_AGE:
@@ -64,7 +71,10 @@ def parse_observations(data, today=None):
                                 day, url, variant, weighed))
         stores.add(store)
     check(len(stores) <= 24)
-    return Observations(products, tuple(sorted(stores)), items, label(data["source"], 120))
+    repair = None
+    if "repair" in data:
+        repair = parse_repair(data["repair"], products, items, today, MAX_AGE, checked_url)
+    return Observations(products, tuple(sorted(stores)), items, label(data["source"], 120), repair)
 
 
 def split_fees(text, stores):
@@ -120,23 +130,47 @@ def line_text(need, quote, product, money):
 def city_answer(data, text, money):
     head = "Москва · цены по городу"
     if text in ("", "/start", "/help"):
+        repair_help = ("\n/repair — товары для ремонта. Попробуйте «розетки». "
+                       "Тарифы в пределах МКАД считаю автоматически." if data.repair else "")
         return (head + "\nПришлите товар или список до 10 строк. Например\n"
                 "Молоко 2,5% 2 л\nДва десятка яиц\nТворог 1 кг\n\n"
-                "/items — товары с датами цен.\n"
+                f"/items — товары с датами цен.{repair_help}\n"
                 "Если знаете доставку и сборы, добавьте строки с их суммой в рублях\n"
                 "Доставка Лента 150\nДоставка Магнит 100\n"
                 "Тогда сравню только указанные сети. Адрес не нужен.")
     if not data.stores:
         return "Свежих наблюдений за последние 7 дней нет. Нужна новая выгрузка."
+    if data.repair and text.casefold() in ("/repair", "ремонт", "электрика", "товары для ремонта",
+                                          "розетки и выключатели", "выключатели и розетки"):
+        return browse(data)
     if text == "/items":
         names = [f"• {v.name} · {max(q.day for q in data.items[k]):%d.%m.%Y}"
-                 for k, v in data.products.items() if data.items[k]]
-        return "\n".join([head, *names[:35], data.attribution])
+                 for k, v in data.products.items() if data.items[k]
+                 and not (data.repair and k in data.repair.codes)]
+        rows = [head, *names[:35], data.attribution] if names else []
+        if data.repair:
+            rows.extend(["", "/repair · " + browse(data)])
+        return "\n".join(rows).strip()
     query, fees = split_fees(text, data.stores)
+    if data.repair:
+        selection = re.fullmatch(r"/([a-z0-9]{3,24})_(\d{1,7})", query, re.I)
+        if selection and selection[1].upper() in data.repair.codes:
+            query = f"{selection[1]} {selection[2]} шт"
     try:
         needs = shopping_list(query, data.products)
     except ValueError as exc:
+        if data.repair:
+            choices = picker(data, query, fees, money)
+            if choices:
+                return choices
+            return f"{exc}\nПродукты — /items · Электрика и артикулы — /repair"
         return f"{exc}\nДоступные товары — /items"
+    if data.repair:
+        repair_lines = [n for n in needs if n.key in data.repair.codes]
+        if repair_lines and len(repair_lines) != len(needs):
+            return "Пришлите продукты и товары для ремонта двумя списками. У них разные условия доставки."
+        if repair_lines:
+            return repair_answer(data, needs, fees, money)
     rows = [head, "Даты у каждой цены. Наличие, скидки и минимальный заказ уточните в магазине."]
     if fees:
         rows.append("Учитываю указанные вами доставку и сборы только в выбранных сетях.")

@@ -33,6 +33,28 @@ Use the same `--catalog` option for an approved city snapshot. The root must inc
 
 See [the offline fixtures](tests/test_city.py) and [input examples](README.md#city-prices-without-an-address). Refresh the operator file atomically. Keep private datasets out of the repository.
 
+## Electrical fittings
+
+The optional `repair` object in a city file groups exact manufacturer codes and one or two retailers with delivery terms inside the Moscow Ring Road. Use the manufacturer code as both product ID and explicit alias. Use 3–24 uppercase ASCII letters or digits, `pc` and a quote size of one. Include series, finish and package contents in the name. Keep a mechanism, frame and assembled unit separate. Add inflected aliases for Russian queries, e.g. `розетки` and `розеток`. Use a separate product for each distinct model.
+
+The following illustrative fragment matches the fields used in the [synthetic test fixture](tests/test_repair.py).
+
+```json
+{
+  "codes": ["TEST01", "TEST02"],
+  "delivery": {
+    "Example": {
+      "date": "2026-03-01",
+      "url": "https://shop.example/shipping",
+      "minimum": 30000,
+      "tiers": [[30000, 6000], [80000, 2000]]
+    }
+  }
+}
+```
+
+Tier entries are pairs of inclusive subtotal threshold and fixed delivery charge in kopecks. Start at the minimum and use strictly increasing thresholds. Confirm the tariff page independently of product pages. Prices and tariffs expire separately after seven days. Without a current tariff the model can show a shelf price but cannot win a delivered comparison. Shopper overrides select the named stores and replace the fee while preserving their minimums. The bot enumerates at most 1,024 assignments for ten lines. It never substitutes another model to meet a minimum.
+
 ## Adapter boundary
 
 Implement each approved retail feed in a separate importer. Convert to the store contract consumed by `catalog.parse_store`, normalize the product ID and unit, and join both stores only for the same zone and delivery mode. Fail closed on ambiguous size or eligibility. Test unknown fees, expired stock, price changes, unavailable products and region mismatches with synthetic fixtures. A catalogue import has no access to Telegram messages.

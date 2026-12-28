@@ -15,7 +15,9 @@ UNITS = {
 }
 TYPES = {word: kind for kind, words in UNITS.items() for word in words}
 AMOUNT = re.compile(r"(?<!\w)(\d+(?:[.,]\d+)?)\s*(" + "|".join(TYPES) + r")\b")
-COUNTABLE = r"яиц|яйца|яйцо|подгузников|капсул|таблеток"
+COUNTABLE = (r"яиц|яйца|яйцо|подгузников|капсул|таблеток|"
+             r"(?:(?:двойн|одинарн|бел)(?:ая|ые|ых|ую)\s+)*(?:розетк[аиу]|розеток)|"
+             r"выключател(?:ь|я|ей)|рамк[аиу]|рамок")
 WRITTEN = re.compile(
     r"\b(?:(?:" + "|".join(CARDINALS) + r")\s+){1,3}(?=(?:" +
     "|".join(TYPES) + "|" + COUNTABLE + r")\b)"
@@ -48,7 +50,8 @@ def written_quantity(match):
     return f"{sum(parts)} "
 
 
-def parse_line(line, products):
+def match_line(line, products):
+    """Keep distinct candidates for a picker without silently choosing one."""
     line = WRITTEN.sub(written_quantity, line.casefold().replace("ё", "е"))
     line = re.sub(r"(?<!\w)(\d+)\s+(?=(?:" + COUNTABLE + r")\b)", r"\1 шт ", line)
     if not AMOUNT.search(line):
@@ -82,17 +85,27 @@ def parse_line(line, products):
                if tokens and tokens <= words(" ".join((item.name, *item.aliases)))]
     if not choices:
         raise ValueError("Нет совпадения в каталоге.")
-    if len(choices) > 1:
-        names = " / ".join(products[k].name for k in choices[:3])
-        raise ValueError(f"Уточните вариант — {names}.")
-    key = choices[0]
-    if kind not in ("pack", products[key].unit):
+    matches = [Need(k, amount, kind == "pack") for k in choices
+               if kind in ("pack", products[k].unit)]
+    if not matches:
         raise ValueError("Единица не подходит к товару.")
-    return Need(key, amount, kind == "pack")
+    return matches
+
+
+def parse_line(line, products):
+    matches = match_line(line, products)
+    if len(matches) > 1:
+        names = " / ".join(products[n.key].name for n in matches[:3])
+        raise ValueError(f"Уточните вариант — {names}.")
+    return matches[0]
+
+
+def list_lines(text):
+    return [s.strip() for s in re.split(r"[\n;]+|(?<!\d),|,(?!\d)", text) if s.strip()]
 
 
 def shopping_list(text, products):
-    lines = [s.strip() for s in re.split(r"[\n;]+|(?<!\d),|,(?!\d)", text) if s.strip()]
+    lines = list_lines(text)
     if not 1 <= len(lines) <= 10 or len(text) > 1200:
         raise ValueError("Пришлите от 1 до 10 строк, до 1200 символов.")
     needs, problems = {}, []
