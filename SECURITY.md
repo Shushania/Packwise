@@ -1,6 +1,16 @@
 # Security and privacy
 
-This is a pilot for trusted operators. Use only a reviewed checkout, an isolated OS account and a dedicated bot. The operator controls the catalogue and all displayed links. Keep exports read-only to the bot and do not accept paths, commands or catalogue URLs from chat.
+This is a pilot for trusted operators. Use only a reviewed checkout, an isolated OS account and a dedicated bot. The operator controls the local catalogue. Keep exports read-only to the bot and do not accept paths or catalogue URLs from chat.
+
+## On-demand searches
+
+A paired Telegram bot using an operator catalogue supports online queries. An explicit search command, a search button or a user's own opt-in for automatic search sends a short product phrase to the named stores. The clients contact the [public VkusVill MCP server](https://mcp.vkusvill.ru/mcp) and [Belorika](https://www.belorika.ru/) using the [WooCommerce Store API](https://developer.woocommerce.com/docs/apis/store-api/resources-endpoints/products/). The stores see the host IP and the search term. Requests contain no Telegram identifier, household record, bot credential, cookie or address field. Filtering common contact details is imperfect. Enter only product names.
+
+There are no retailer write operations. Requests go to fixed HTTPS endpoints without following redirects. Returned product links must match the corresponding store's host and path. Marketplace buttons contain the search phrase as URL text and open an external site when selected. The local comparison command contacts no store. Telegram receives the messages and button links.
+
+The private bot retains up to 64 successful results in memory for two minutes and up to 160 button references with their search terms for five minutes. Expired entries are ignored and pruned during polling or use. The search cache is shared across this bot's users and contains no account data. Buttons are scoped to the current grant. Auto-search settings and cached results disappear on restart. The limit of 20 uncached lookups per minute is shared by the installation. Verify terms and commercial permissions before any wider rollout.
+
+## Telegram and access
 
 The standalone bot uses [Telegram long polling](https://core.telegram.org/bots/api#getupdates) and serves direct chats only. Without `--owner-file`, it replies to any Telegram user and may skip messages less than one second apart. It keeps an in-memory offset. An interrupted send or restart may replay an update. There is no shared session history. Telegram retains messages separately. Users can delete their chats there. Do not send sensitive data, addresses, bank details, screenshots or passwords.
 

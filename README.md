@@ -6,7 +6,7 @@
 
 ![A milk and curd order costs 772 RUB from one store and 807 RUB when split](docs/example.svg)
 
-**Prototype for Moscow.** The included stores and prices are fictional. Operators can supply a time-limited [delivery catalogue](CONTRIBUTING.md#catalogue) or [dated city prices](CONTRIBUTING.md#city-prices) with source links. Packwise reads a local file on every request. It has no hosted public bot or live retail connection. Shoppers only need Telegram. Replies are in Russian. The sample catalogue also understands English aliases.
+**Prototype for Moscow.** The included stores and prices are fictional. Private Telegram installations can [look up products on demand](#online-search) in two public catalogues. For basket planning, operators supply a time-limited [delivery catalogue](CONTRIBUTING.md#catalogue) or [dated city prices](CONTRIBUTING.md#city-prices) with source links. There is no hosted public bot. Replies are in Russian. The sample catalogue also understands English aliases.
 
 [Техническое задание](docs/spec.ru.md) · [Магазины и аналоги](docs/research.ru.md) · [Эксперименты](docs/journal.ru.md) · [Экономика](docs/operations.ru.md) · [Developer guide](CONTRIBUTING.md)
 
@@ -50,6 +50,31 @@ python3 -m packwise --catalog "$HOME/.packwise/prices.json" --owner-file "$HOME/
 5. Send an item or paste a list. Use `/items` for names and `/help` for syntax. To practice without a price file, skip the check and replace `--catalog "$HOME/.packwise/prices.json"` with `--demo` in the launch command.
 
 **Omitting `--owner-file` allows anyone to use the bot in a direct chat.** Groups are ignored in both modes. Review [security boundaries](SECURITY.md) before sharing.
+
+## Online search
+
+Available in the standalone Telegram bot with both `--owner-file` and `--catalog`. No retailer login is needed. The demo, command line and Elay adapter remain offline.
+
+| Private message | Result |
+| --- | --- |
+| `/food` or `/find яблоки` | Browse examples or search the public catalogues of [VkusVill](https://mcp.vkusvill.ru/mcp) and [Belorika](https://www.belorika.ru/). |
+| `/beauty` or `/beauty тушь для ресниц` | Cosmetics shortcuts or a single query to Belorika. |
+| `/market розетки` | Open the same search on Ozon, Wildberries or Yandex Market. The bot doesn't collect prices from these platforms. |
+| `/compare` | Compare two or three prices you see in your own accounts. Include delivery and service charges explicitly. |
+| `/online` | Confirm automatic lookup of unknown single products for your account until the next bot restart. Disable with `/offline`. |
+
+With automatic lookup off, type a product and press the price button to look it up. For lists that cannot be priced locally, select a single item when prompted. The bot never uploads the whole list. Results include search time, units and direct links. Each query examines a limited page of products. Variants, sizes and shades may differ. Stock, prices at a specific address and shipping require checkout confirmation. Online search results stay separate from the basket optimizer.
+
+For example, send these illustrative prices as **one message**. The first number is the price for the same quantity and the second is total delivery and fees. Use zero only for confirmed free delivery.
+
+```text
+/compare
+Ozon 850 + 150
+WB 920 + 0
+Маркет 880 + 60
+```
+
+In the example, Wildberries costs 920 RUB delivered. This comparison runs locally. See [privacy and retention](SECURITY.md) and [provider notes](docs/research.ru.md).
 
 ## Invite a friend
 
